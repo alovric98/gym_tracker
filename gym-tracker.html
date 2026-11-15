@@ -1,0 +1,677 @@
+<title>Gym Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: phone-first fitness app. Greeting, activity rings card, sticky search + group pills, card list; exercise opens as a full-height sheet; floating rest-timer pill. Dark only, by request. */
+:root{
+  color-scheme:dark;
+  --bg:#000000; --s0:#0e0e10; --s1:#1c1c1e; --s2:#2a2a2c; --s3:#3a3a3d;
+  --fg:#ffffff; --mut:#8e8e93; --dim:#5a5a5f;
+  --orange:#ff6a2c; --on-orange:#140600; --orange-tint:#3a1a0c;
+  --lime:#d4f25a; --on-lime:#141a00; --lime-tint:#2b3312;
+  --yellow:#ffc83d; --yellow-tint:#3a2e0e;
+  --red:#ff6b61; --red-tint:#3a1512;
+  --scrim:#000000b3;
+  --f:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --rc:16px; --ri:12px;
+}
+html,body{background:var(--bg);color:var(--fg)}
+body{font:15px/1.45 var(--f);-webkit-font-smoothing:antialiased}
+body.lock{overflow:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.wrap{max-width:600px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.num{font-variant-numeric:tabular-nums}
+
+.hello{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-block:20px 6px}
+.hello p{margin:0;color:var(--mut);font-size:14px}
+.hello h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.sync{font-size:13px;color:var(--orange);text-align:right}
+.sec{margin:22px 0 12px;font-size:20px;font-weight:700;letter-spacing:-.01em}
+
+.rings{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:18px 10px;background:var(--s1);border-radius:var(--rc)}
+.rg{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;text-align:center}
+.rg-lbl{font-size:13px;font-weight:600}
+.ring{position:relative;width:min(92px,24vw);aspect-ratio:1;max-width:100%}
+.ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+.ring .trk{fill:none;stroke:var(--s2)}
+.ring .val{fill:none;stroke-linecap:round}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(18px,5.4vw,24px);font-weight:800;font-variant-numeric:tabular-nums}
+.rg-sub{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:4px 10px}
+.search{display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;background:var(--s1);border-radius:23px;color:var(--mut)}
+.search input{flex:1;min-width:0;height:100%;background:none;border:0;outline:none;color:var(--fg)}
+.search:focus-within{outline:2px solid var(--lime);outline-offset:2px}
+.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:10px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}
+.tabs::after{content:"";flex:none;width:24px}
+.tab{flex:none;display:flex;align-items:center;gap:6px;height:44px;padding:0 16px;background:var(--s1);border:0;border-radius:22px;color:var(--mut);font-size:14px;font-weight:600}
+.tab .n{font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums}
+.tab[aria-current="true"]{background:var(--fg);color:var(--bg)}
+.tab[aria-current="true"] .n{color:var(--s3)}
+.tabs.off .tab{opacity:.45}
+
+main{padding-bottom:120px}
+.summary{margin:4px 0 10px;font-size:13px;color:var(--mut)}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 14px;background:var(--s1);border:0;border-radius:var(--rc);text-align:left}
+.row:hover{background:var(--s2)}
+.badge{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--lime-tint);color:var(--lime)}
+.r-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.r-name{font-weight:700;overflow-wrap:anywhere}
+.r-sub{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.x{color:var(--mut);margin:0 .15em;font-weight:500}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.c-lime{background:var(--lime-tint);color:var(--lime)}
+.c-orange{background:var(--orange-tint);color:var(--orange)}
+.c-yellow{background:var(--yellow-tint);color:var(--yellow)}
+.add-row{margin-top:8px;height:52px;width:100%;background:var(--orange-tint);border:0;border-radius:26px;color:var(--orange);font-size:15px;font-weight:700}
+.add-row:hover{background:var(--orange);color:var(--on-orange)}
+.state{padding:36px 18px;background:var(--s1);border-radius:var(--rc);color:var(--mut)}
+.state strong{display:block;color:var(--fg);font-size:18px;margin-bottom:6px}
+.state .add-row{margin-top:16px}
+
+.sheet{position:fixed;inset:0;z-index:20;display:flex;justify-content:center;align-items:flex-end;background:var(--scrim)}
+.panel{display:flex;flex-direction:column;width:100%;max-width:600px;height:100%;background:var(--bg)}
+.sh-head{flex:none;display:flex;align-items:flex-start;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
+.sh-head > div{flex:1;min-width:0}
+.sh-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:22px;padding:4px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 110px) max(16px,env(safe-area-inset-left,0px))}
+h2{margin:8px 0 0;font-size:24px;font-weight:800;line-height:1.15;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
+.note-line{margin:6px 0 0;font-size:14px;color:var(--yellow)}
+.panel.small{height:auto;border-radius:24px 24px 0 0;background:var(--s0)}
+.panel.small .sh-body{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 20px)}
+@media (min-width:700px){
+  .sheet{align-items:center}
+  .panel{height:auto;max-height:92%;border-radius:24px;background:var(--s0)}
+  .panel.small{border-radius:24px}
+  .sh-head{padding-top:16px}
+  .sh-body{padding-bottom:32px}
+}
+.round{flex:none;width:44px;height:44px;display:grid;place-items:center;background:var(--s1);border:0;border-radius:50%;color:var(--fg)}
+.round:hover{background:var(--s2)}
+.icon{flex:none;width:44px;height:44px;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:var(--mut)}
+.icon:hover{color:var(--fg);background:var(--s2)}
+
+.card{padding:16px;background:var(--s1);border-radius:var(--rc)}
+.log{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:8px;min-width:0}
+.field.full{grid-column:1/-1}
+.lbl{font-size:13px;font-weight:600;color:var(--mut)}
+.step{display:flex;align-items:center;gap:4px;height:64px;padding:0 6px;background:var(--s2);border-radius:var(--ri)}
+.step:focus-within{outline:2px solid var(--lime);outline-offset:2px}
+.step button{flex:none;width:34px;height:44px;display:grid;place-items:center;background:var(--s3);border:0;border-radius:17px;font-size:22px;font-weight:500;line-height:1}
+.step button:active{background:var(--dim)}
+.step input{flex:1;min-width:0;width:100%;text-align:center;background:none;border:0;outline:none;font-size:clamp(22px,7vw,32px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.inp{width:100%;height:50px;padding:0 14px;background:var(--s2);border:0;border-radius:var(--ri)}
+.inp:focus{outline:2px solid var(--lime);outline-offset:2px}
+textarea.inp{height:auto;padding:12px 14px;resize:vertical}
+.primary{grid-column:1/-1;height:56px;width:100%;background:var(--orange);color:var(--on-orange);border:0;border-radius:28px;font-size:17px;font-weight:800}
+.primary:disabled{opacity:.6}
+.ghost{height:46px;padding:0 20px;background:var(--s2);border:0;border-radius:23px;font-size:14px;font-weight:700}
+.msg{grid-column:1/-1;margin:0;min-height:1.45em;font-size:14px;font-weight:600}
+.msg.ok{color:var(--lime)}
+.msg.err{color:var(--red)}
+.msg.pr{justify-self:start;padding:8px 14px;background:var(--lime);color:var(--on-lime);border-radius:999px;font-size:15px;font-weight:800;animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.85)}}
+
+.statcard{display:flex;align-items:center;gap:18px}
+.statcard .ring{width:96px}
+.statcard .ring b{font-size:22px}
+.st-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.st-big{font-size:24px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.st-sub{font-size:13px;color:var(--mut)}
+
+h3{margin:0 0 12px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:18px;font-weight:700}
+h3 small{font-size:13px;font-weight:600;color:var(--lime)}
+.chart svg{display:block;width:100%;height:auto}
+.chart .g{stroke:var(--s2);stroke-width:1}
+.chart text{fill:var(--mut);font:500 11px var(--f)}
+.chart .lbl-pt{fill:var(--fg);font-weight:700}
+.chart .ln{fill:none;stroke:var(--lime);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.chart .area{fill:var(--lime);opacity:.12}
+.chart .pt{fill:var(--s1);stroke:var(--lime);stroke-width:2}
+.chart .end{fill:var(--lime)}
+.cap,.muted{margin:8px 0 0;font-size:13px;color:var(--mut)}
+.hist{list-style:none;margin:0;padding:4px 16px;background:var(--s1);border-radius:var(--rc)}
+.hist li{display:flex;align-items:center;gap:12px;min-height:52px}
+.hist li + li{border-top:1px solid var(--s2)}
+.h-date{width:6.8em;flex:none;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.h-set{flex:1;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.hist .muted{margin:0;padding-block:14px}
+.confirm{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-block:8px}
+.confirm span{flex:1 1 12em;font-size:14px}
+.danger{height:44px;padding:0 18px;background:var(--red-tint);border:0;border-radius:22px;color:var(--red);font-size:14px;font-weight:700}
+.plain{height:44px;padding:0 14px;background:none;border:0;color:var(--mut);font-weight:600}
+.edit{display:grid;grid-template-columns:1fr;gap:14px}
+.edit label{display:flex;flex-direction:column;gap:8px}
+.edit .ghost{justify-self:start}
+.del-box{margin-top:16px}
+
+.timer{position:fixed;z-index:30;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.t-btn{display:flex;align-items:center;justify-content:center;gap:8px;height:54px;min-width:112px;padding:0 20px;background:var(--s1);border:0;border-radius:27px;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.t-btn svg{color:var(--orange)}
+.timer.run .t-btn{background:var(--orange);color:var(--on-orange)}
+.timer.run .t-btn svg{color:var(--on-orange)}
+.timer.done .t-btn{background:var(--lime);color:var(--on-lime);animation:flash .45s 6 alternate}
+.timer.done .t-btn svg{color:var(--on-lime)}
+@keyframes flash{to{background:var(--s1);color:var(--fg)}}
+.t-panel{width:240px;padding:14px;background:var(--s1);border-radius:20px}
+.t-panel p{margin:0 0 10px}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.presets button{height:54px;background:var(--s2);border:0;border-radius:var(--ri);font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.presets button:hover{background:var(--s3)}
+.t-extra{display:flex;gap:8px;margin-top:8px}
+.t-extra button{flex:1;padding:0 10px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div id="app">
+  <div class="wrap">
+    <header class="hello">
+      <div><p id="today"></p><h1>Bok</h1></div>
+      <span id="sync" class="sync" role="status"></span>
+    </header>
+    <h2 class="sec">Tvoja aktivnost</h2>
+    <div id="rings" class="rings" aria-label="Aktivnost"></div>
+    <h2 class="sec">Moje vježbe</h2>
+  </div>
+  <div class="bar">
+    <div class="wrap">
+      <label class="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="q" type="search" placeholder="Traži vježbu" autocomplete="off" aria-label="Traži vježbu">
+      </label>
+      <nav id="tabs" class="tabs" aria-label="Mišićne grupe"></nav>
+    </div>
+  </div>
+  <main class="wrap">
+    <p id="summary" class="summary"></p>
+    <div id="list" class="list"></div>
+  </main>
+</div>
+
+<section id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="dName">
+  <div class="panel">
+    <div class="sh-head">
+      <button id="close" class="round" type="button" aria-label="Natrag"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div>
+        <span id="dGroup" class="chip c-lime"></span>
+        <h2 id="dName"></h2>
+        <p id="dNote" class="note-line" hidden></p>
+      </div>
+    </div>
+    <div class="sh-body">
+      <form id="logForm" class="log card" novalidate>
+        <div class="field">
+          <label class="lbl" for="w">Težina (kg)</label>
+          <div class="step"><button type="button" data-step="w" data-by="-2.5" aria-label="Smanji težinu za 2,5">−</button><input id="w" inputmode="decimal" autocomplete="off"><button type="button" data-step="w" data-by="2.5" aria-label="Povećaj težinu za 2,5">+</button></div>
+        </div>
+        <div class="field">
+          <label class="lbl" for="r">Ponavljanja</label>
+          <div class="step"><button type="button" data-step="r" data-by="-1" aria-label="Jedno ponavljanje manje">−</button><input id="r" inputmode="decimal" autocomplete="off"><button type="button" data-step="r" data-by="1" aria-label="Jedno ponavljanje više">+</button></div>
+        </div>
+        <div class="field full"><label class="lbl" for="d">Datum</label><input id="d" class="inp" type="date"></div>
+        <button id="saveBtn" class="primary" type="submit">Spremi</button>
+        <p id="msg" class="msg" role="status" aria-live="polite"></p>
+      </form>
+      <div id="dStats" class="statcard card"></div>
+      <section><h3>Napredak</h3><div id="chart" class="chart card"></div></section>
+      <section><h3>Povijest</h3><ol id="hist" class="hist"></ol></section>
+      <section>
+        <h3><label for="note">Napomena</label><small id="noteMsg" role="status"></small></h3>
+        <textarea id="note" class="inp" rows="2" placeholder="npr. sjedalo na 7, težina po bučici"></textarea>
+      </section>
+      <section>
+        <h3>Uredi vježbu<small id="editMsg" role="status"></small></h3>
+        <form id="editForm" class="edit">
+          <label><span class="lbl">Naziv</span><input id="eName" class="inp" required autocomplete="off"></label>
+          <label><span class="lbl">Grupa</span><select id="eGroup" class="inp"></select></label>
+          <button class="ghost" type="submit">Spremi promjene</button>
+        </form>
+        <div id="delBox" class="del-box"></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section id="addSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="addTitle">
+  <div class="panel small">
+    <div class="sh-head">
+      <div><h2 id="addTitle">Nova vježba</h2></div>
+      <button id="addClose" class="round" type="button" aria-label="Odustani"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="sh-body">
+      <form id="addForm" class="edit" novalidate>
+        <label><span class="lbl">Naziv</span><input id="aName" class="inp" autocomplete="off" placeholder="npr. Incline dumbbell press"></label>
+        <label><span class="lbl">Grupa</span><select id="aGroup" class="inp"></select></label>
+        <p id="addMsg" class="msg" role="status"></p>
+        <button class="primary" type="submit">Dodaj vježbu</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<div id="timer" class="timer">
+  <div id="tPanel" class="t-panel" hidden>
+    <p class="lbl">Odmor</p>
+    <div class="presets">
+      <button type="button" data-sec="60">1:00</button><button type="button" data-sec="90">1:30</button>
+      <button type="button" data-sec="120">2:00</button><button type="button" data-sec="180">3:00</button>
+    </div>
+    <div id="tExtra" class="t-extra" hidden>
+      <button id="tPlus" class="ghost" type="button">+30 s</button>
+      <button id="tStop" class="ghost" type="button">Zaustavi</button>
+    </div>
+  </div>
+  <button id="tBtn" class="t-btn" type="button" aria-expanded="false" aria-controls="tPanel">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>
+    <span id="tLbl">Odmor</span>
+  </button>
+</div>
+
+<script>
+const GROUPS = ["Prsa","Triceps","Ramena","Forearms","Noge","Leđa","Biceps"];
+const STALE_DAYS = 30;
+const DUMBBELL = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>`;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = n => String(Math.round(n * 100) / 100).replace(".", ",");
+const parse = v => parseFloat(String(v).trim().replace(",", "."));
+const norm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const iso = (t = new Date()) => new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const shift = (d, days) => new Date(Date.parse(d) + days * 864e5).toISOString().slice(0, 10);
+const ago = d => Math.round((Date.parse(iso()) - Date.parse(d)) / 864e5);
+const rel = d => { const n = ago(d); return n <= 0 ? "danas" : n === 1 ? "jučer" : n < 60 ? `prije ${n} d` : `prije ${Math.round(n / 30)} mj`; };
+const fmtD = (d, short) => { const [y, m, dd] = d.split("-"); return short ? `${dd}.${m}.${y.slice(2)}` : `${dd}.${m}.${y}.`; };
+const fmtSet = e => `${e.w ? num(e.w) + " kg" : "BW"}<span class="x">×</span>${num(e.r)}`;
+const byDate = l => [...(l || [])].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+const lastOf = x => byDate(x.log).at(-1);
+const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : [2,3,4].includes(n % 10) && ![12,13,14].includes(n % 100) ? few : many;
+
+// PR: heavier than everything before, or same top weight with more reps (bodyweight: w=0, so reps decide).
+function beats(e, prev) {
+  if (!prev.length) return false;
+  const mw = Math.max(...prev.map(p => p.w));
+  if (e.w !== mw) return e.w > mw;
+  return e.r > Math.max(...prev.filter(p => p.w === mw).map(p => p.r));
+}
+function best(l) { return l.reduce((b, e) => !b || e.w > b.w || (e.w === b.w && e.r > b.r) ? e : b, null); }
+function ring(frac, color, label) {
+  const c = 2 * Math.PI * 42, f = Math.max(0, Math.min(1, frac || 0));
+  return `<div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="42" stroke-width="10"/>${f ? `<circle class="val" cx="50" cy="50" r="42" stroke-width="10" stroke="var(--${color})" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}"/>` : ""}</svg><b>${label}</b></div>`;
+}
+
+let ex = [], cur = "Prsa", q = "", db = null, openId = null, loadState = "loading", errCode = "";
+let delIdx = -1, lastFocus = null;
+try { const g = localStorage.getItem("gt-tab"); if (GROUPS.includes(g)) cur = g; } catch {}
+const get = id => ex.find(x => x.id === id);
+const ref = id => db.collection("exercises").doc(id);
+
+// One write at a time per document; retry once on a transient failure.
+const chain = {};
+const write = (id, fn) => (chain[id] = (chain[id] || Promise.resolve()).catch(() => {}).then(fn));
+async function call(fn) {
+  try { return await fn(); }
+  catch (e) {
+    if (e?.code !== "unavailable") throw e;
+    await new Promise(r => setTimeout(r, 500 + Math.random() * 700));
+    return fn();
+  }
+}
+const errText = e => ({
+  invalid_argument: "Spremanje nije dopušteno. Ovu stranicu možda gledaš samo za čitanje.",
+  quota_exceeded: "Baza je puna. Obriši vježbe koje ne koristiš pa pokušaj ponovno.",
+  revoked: "Pristup podacima je prekinut. Otvori stranicu ponovno.",
+})[e?.code] || "Spremanje nije uspjelo. Provjeri vezu i pokušaj ponovno.";
+
+/* ---------- home ---------- */
+$("#today").textContent = new Date().toLocaleDateString("hr-HR", {weekday: "long", day: "numeric", month: "long"});
+function renderRings() {
+  const t = iso(), ws = shift(t, -((new Date(t + "T12:00Z").getUTCDay() + 6) % 7)), pws = shift(ws, -7), month = t.slice(0, 7);
+  let wk = 0, pwk = 0, mon = 0, prs = 0, active = 0;
+  for (const x of ex) {
+    const l = byDate(x.log);
+    l.forEach((e, i) => {
+      if (e.d >= ws) wk++; else if (e.d >= pws) pwk++;
+      if (e.d.startsWith(month)) { mon++; if (beats(e, l.slice(0, i))) prs++; }
+    });
+    if (l.length && ago(l.at(-1).d) < STALE_DAYS) active++;
+  }
+  const n = ex.length, pct = n ? Math.round(active / n * 100) : 0;
+  $("#rings").innerHTML = [
+    ["Unosi", "orange", pwk ? wk / pwk : wk ? 1 : 0, wk, `prošli tj. ${pwk}`],
+    ["PR", "lime", mon ? prs / mon : 0, prs, `ovaj mj. · ${mon} ${plural(mon, "unos", "unosa", "unosa")}`],
+    ["Aktivne", "yellow", n ? active / n : 0, pct + "%", `${active} / ${n}`],
+  ].map(([lbl, c, f, v, sub]) => `<div class="rg"><span class="rg-lbl" style="color:var(--${c})">${lbl}</span>${ring(f, c, v)}<span class="rg-sub">${sub}</span></div>`).join("");
+}
+function renderTabs() {
+  const t = $("#tabs");
+  t.classList.toggle("off", !!q.trim());
+  t.innerHTML = GROUPS.map(g => `<button class="tab" type="button" data-g="${g}" aria-current="${g === cur && !q.trim()}">${g}<span class="n">${ex.filter(x => x.group === g).length}</span></button>`).join("");
+}
+function stateHtml() {
+  const s = {
+    loading: ["Učitavam vježbe…", ""],
+    nodb: ["Podaci nisu dostupni", "Ovdje se ne mogu učitati spremljeni treninzi. Otvori stranicu na claude.ai dok si prijavljen."],
+    timeout: ["Nema veze s bazom", "Podaci se još ne mogu dohvatiti. Stranica nastavlja pokušavati, provjeri internet."],
+    error: ["Učitavanje nije uspjelo", `Otvori stranicu ponovno. (${esc(errCode)})`],
+  }[loadState];
+  if (s) return `<div class="state"><strong>${s[0]}</strong>${s[1]}</div>`;
+  return `<div class="state"><strong>Još nema vježbi</strong>Dodaj vježbu, upiši težinu i ponavljanja, a napredak se crta sam.<button class="add-row" type="button" data-add="">+ Dodaj prvu vježbu</button></div>`;
+}
+function rowHtml(x, showGroup) {
+  const l = byDate(x.log), last = l.at(-1), days = last ? ago(last.d) : 0;
+  const sub = last ? `${fmtSet(last)} · ${rel(last.d)}` : "Još nema unosa";
+  const chip = last && days >= STALE_DAYS ? `<span class="chip c-orange" title="Zadnje ${fmtD(last.d)}">${days} d</span>`
+    : last && beats(last, l.slice(0, -1)) ? `<span class="chip c-lime">PR</span>` : "";
+  return `<button class="row" type="button" data-id="${esc(x.id)}">
+    <span class="badge">${DUMBBELL}</span>
+    <span class="r-main"><span class="r-name">${esc(x.name)}</span><span class="r-sub">${showGroup ? esc(x.group) + " · " : ""}${sub}</span></span>${chip}</button>`;
+}
+function renderList() {
+  const list = $("#list"), sum = $("#summary"), s = norm(q.trim());
+  if (!ex.length) { sum.textContent = ""; list.innerHTML = stateHtml(); return; }
+  const items = s
+    ? ex.filter(x => norm(x.name).includes(s)).sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || (a.order ?? 0) - (b.order ?? 0))
+    : ex.filter(x => x.group === cur).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const stale = items.filter(x => { const l = lastOf(x); return l && ago(l.d) >= STALE_DAYS; }).length;
+  sum.textContent = s
+    ? `${items.length} ${plural(items.length, "rezultat", "rezultata", "rezultata")} za „${q.trim()}“`
+    : `${items.length} ${plural(items.length, "vježba", "vježbe", "vježbi")}` + (stale ? ` · ${stale} ${stale === 1 ? "nije rađena" : "nisu rađene"} ${STALE_DAYS}+ dana` : "");
+  list.innerHTML = items.map(x => rowHtml(x, !!s)).join("")
+    + (s ? (items.length ? "" : `<button class="add-row" type="button" data-add="${esc(q.trim())}">+ Dodaj „${esc(q.trim())}“</button>`)
+         : `<button class="add-row" type="button" data-add="">+ Dodaj vježbu u ${cur}</button>`);
+}
+const render = () => { renderRings(); renderTabs(); renderList(); };
+const centerTab = () => $(`.tab[aria-current="true"]`)?.scrollIntoView({inline: "center", block: "nearest"});
+
+$("#tabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-g]"); if (!b) return;
+  cur = b.dataset.g; q = ""; $("#q").value = "";
+  try { localStorage.setItem("gt-tab", cur); } catch {}
+  render(); centerTab();
+});
+$("#q").addEventListener("input", e => { q = e.target.value; render(); });
+$("#q").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  const rows = document.querySelectorAll("#list .row");
+  if (rows.length === 1) openDetail(rows[0].dataset.id);
+});
+$("#list").addEventListener("click", e => {
+  const r = e.target.closest(".row"); if (r) return openDetail(r.dataset.id);
+  const a = e.target.closest("[data-add]"); if (a) openAdd(a.dataset.add);
+});
+
+/* ---------- sheets ---------- */
+function openSheet(el) {
+  if ($("#sheet").hidden && $("#addSheet").hidden) lastFocus = document.activeElement;
+  $("#app").inert = true; document.body.classList.add("lock"); el.hidden = false;
+  $("#timer").hidden = !$("#addSheet").hidden;
+}
+function closeSheet(el) {
+  el.hidden = true;
+  $("#timer").hidden = !$("#addSheet").hidden;
+  if (!$("#sheet").hidden) return $("#close").focus();
+  $("#app").inert = false; document.body.classList.remove("lock");
+  // render() rebuilds rows, so refocus the row for the same exercise.
+  const id = lastFocus?.dataset?.id;
+  (lastFocus?.isConnected ? lastFocus : id && document.querySelector(`#list [data-id="${CSS.escape(id)}"]`))?.focus?.();
+}
+function msg(t, cls = "") { const m = $("#msg"); m.textContent = t; m.className = "msg " + cls; clearTimeout(msg.t); if (t && cls !== "err") msg.t = setTimeout(() => { m.textContent = ""; m.className = "msg"; }, 4000); }
+function small(sel, t) { const m = $(sel); m.textContent = t; clearTimeout(m._t); m._t = setTimeout(() => m.textContent = "", 3000); }
+
+function openDetail(id) {
+  const x = get(id); if (!x) return;
+  openId = id; delIdx = -1;
+  const l = lastOf(x);
+  $("#w").value = l ? num(l.w) : ""; $("#r").value = l ? num(l.r) : ""; $("#d").value = iso();
+  $("#note").value = x.note || ""; $("#eName").value = x.name; $("#eGroup").value = x.group;
+  $("#noteMsg").textContent = $("#editMsg").textContent = "";
+  msg(""); resetDel(); refreshDetail();
+  openSheet($("#sheet")); $(".sh-body").scrollTop = 0; $("#close").focus();
+}
+function closeDetail() { saveNote(); openId = null; closeSheet($("#sheet")); }
+function refreshDetail() {
+  const x = get(openId);
+  if (!x) { if (openId) { openId = null; closeSheet($("#sheet")); } return; }
+  $("#dGroup").textContent = x.group;
+  $("#dName").textContent = x.name;
+  $("#dNote").textContent = x.note || ""; $("#dNote").hidden = !x.note;
+  if (document.activeElement !== $("#note")) $("#note").value = x.note || "";
+  const l = byDate(x.log), b = best(l), last = l.at(-1);
+  $("#dStats").hidden = !l.length;
+  if (l.length) {
+    const key = l.every(e => !e.w) ? "r" : "w", f = b[key] ? last[key] / b[key] : 1;
+    $("#dStats").innerHTML = `${ring(f, "lime", Math.round(f * 100) + "%")}
+      <div class="st-main"><span class="lbl">Najbolje</span><span class="st-big">${fmtSet(b)}</span>
+      <span class="st-sub">${fmtD(b.d)} · zadnje ${rel(last.d)} · ${l.length} ${plural(l.length, "unos", "unosa", "unosa")}</span>
+      <span class="st-sub">Krug: zadnji set u odnosu na rekord</span></div>`;
+  }
+  renderChart(l); renderHist(l);
+}
+
+function ticks(lo, hi) {
+  if (lo === hi) { const p = Math.max(1, Math.abs(lo) * .1); lo = Math.max(0, lo - p); hi += p; }
+  const raw = (hi - lo) / 3, p = 10 ** Math.floor(Math.log10(raw));
+  const s = [1, 2, 2.5, 5, 10].map(m => m * p).find(m => m >= raw);
+  const t = []; for (let v = Math.floor(lo / s) * s; v <= Math.ceil(hi / s) * s + 1e-9; v += s) t.push(Math.round(v * 100) / 100);
+  return t;
+}
+function renderChart(l) {
+  const box = $("#chart");
+  if (!l.length) { box.innerHTML = `<p class="muted" style="margin:0">Graf se pojavi nakon prvog unosa.</p>`; return; }
+  const bw = l.every(e => !e.w), key = bw ? "r" : "w";
+  const W = 340, H = 180, L = 34, R = 16, T = 24, B = 26;
+  const tk = ticks(Math.min(...l.map(e => e[key])), Math.max(...l.map(e => e[key]))), y0 = tk[0], y1 = tk.at(-1);
+  const ts = l.map(e => Date.parse(e.d)), t0 = ts[0], t1 = ts.at(-1);
+  const X = t => t1 === t0 ? (L + W - R) / 2 : L + (t - t0) / (t1 - t0) * (W - L - R);
+  const Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  const pts = l.map((e, i) => [X(ts[i]), Y(e[key])]);
+  const line = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("");
+  const area = pts.length > 1 ? `${line}L${pts.at(-1)[0].toFixed(1)} ${H - B}L${pts[0][0].toFixed(1)} ${H - B}Z` : "";
+  const grid = tk.map(v => `<line class="g" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${num(v)}</text>`).join("");
+  const showAll = l.length <= 8;
+  const dots = pts.map((p, i) => {
+    const end = i === pts.length - 1, e = l[i];
+    const lab = (showAll || end) ? `<text class="${end ? "lbl-pt" : ""}" x="${p[0]}" y="${p[1] - 9}" text-anchor="${end && pts.length > 1 ? "end" : "middle"}">${bw ? num(e.r) : (end ? num(e.w) + " × " + num(e.r) : "×" + num(e.r))}</text>` : "";
+    return `<circle class="${end ? "end" : "pt"}" cx="${p[0]}" cy="${p[1]}" r="${end ? 5 : 3.5}"><title>${fmtD(e.d)}: ${e.w ? num(e.w) + " kg" : "BW"} × ${num(e.r)}</title></circle>${lab}`;
+  }).join("");
+  const xl = `<text x="${t1 === t0 ? (L + W - R) / 2 : L}" y="${H - 6}" text-anchor="${t1 === t0 ? "middle" : "start"}">${fmtD(l[0].d, 1)}</text>` + (t1 !== t0 ? `<text x="${W - R}" y="${H - 6}" text-anchor="end">${fmtD(l.at(-1).d, 1)}</text>` : "");
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${bw ? "Ponavljanja" : "Težina"} kroz vrijeme, ${l.length} unosa">${grid}<path class="area" d="${area}"/><path class="ln" d="${line}"/>${dots}${xl}</svg>
+    <p class="cap">${bw ? "Ponavljanja s vlastitom težinom" : showAll ? "Težina u kg, broj uz točku su ponavljanja" : "Težina u kg"}${l.length === 1 ? " · krivulja se crta od drugog unosa" : ""}</p>`;
+}
+function renderHist(l) {
+  const pr = l.map((e, i) => beats(e, l.slice(0, i)));
+  $("#hist").innerHTML = l.length ? l.map((e, i) => i).reverse().map(i => {
+    const e = l[i];
+    if (i === delIdx) return `<li><div class="confirm"><span>Obrisati unos ${fmtD(e.d)} (${e.w ? num(e.w) + " kg" : "BW"} × ${num(e.r)})?</span><button class="danger" type="button" data-yes="${i}">Obriši</button><button class="plain" type="button" data-no>Ne</button></div></li>`;
+    return `<li><span class="h-date">${fmtD(e.d)}</span><span class="h-set">${fmtSet(e)}</span>${pr[i] ? `<span class="chip c-lime" title="Osobni rekord u tom trenutku">PR</span>` : ""}<button class="icon" type="button" data-del="${i}" aria-label="Obriši unos ${fmtD(e.d)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></li>`;
+  }).join("") : `<li class="muted">Još nema unosa. Upiši prvi set gore.</li>`;
+}
+
+$("#close").onclick = closeDetail;
+$("#sheet").addEventListener("click", e => { if (e.target === e.currentTarget) closeDetail(); });
+$("#logForm").addEventListener("click", e => {
+  const b = e.target.closest("[data-step]"); if (!b) return;
+  const inp = $("#" + b.dataset.step), v = (parse(inp.value) || 0) + parseFloat(b.dataset.by);
+  inp.value = num(Math.max(0, v));
+});
+$("#logForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const w = parse($("#w").value), r = parse($("#r").value), d = $("#d").value;
+  if (!(w >= 0)) return msg("Upiši težinu u kg (0 za vlastitu težinu).", "err");
+  if (!(r > 0)) return msg("Upiši broj ponavljanja.", "err");
+  if (!d) return msg("Odaberi datum.", "err");
+  const id = openId, entry = {w, r, d}, btn = $("#saveBtn");
+  let pr = false; btn.disabled = true;
+  try {
+    await write(id, async () => {
+      const x = get(id), old = x.log || [];
+      pr = beats(entry, old.filter(p => p.d <= entry.d));
+      const log = [...old, entry];
+      await call(() => ref(id).update({log}));
+      x.log = log;
+    });
+    msg(pr ? `Novi PR · ${w ? num(w) + " kg" : "BW"} × ${num(r)}` : "Spremljeno", pr ? "pr" : "ok");
+    refreshDetail(); render();
+  } catch (err) { msg(errText(err), "err"); }
+  finally { btn.disabled = false; }
+});
+$("#hist").addEventListener("click", async e => {
+  const del = e.target.closest("[data-del]"), yes = e.target.closest("[data-yes]");
+  if (del) { delIdx = +del.dataset.del; refreshDetail(); return $("#hist [data-yes]")?.focus(); }
+  if (e.target.closest("[data-no]")) { delIdx = -1; return refreshDetail(); }
+  if (!yes) return;
+  const id = openId, i = +yes.dataset.yes;
+  delIdx = -1;
+  try {
+    await write(id, async () => {
+      const x = get(id), log = byDate(x.log); log.splice(i, 1);
+      await call(() => ref(id).update({log}));
+      x.log = log;
+    });
+    msg("Unos obrisan", "ok");
+  } catch (err) { msg(errText(err), "err"); }
+  refreshDetail(); render();
+});
+
+async function saveNote() {
+  const id = openId, x = get(id); if (!x) return;
+  const v = $("#note").value.trim(), prev = x.note || ""; if (v === prev) return;
+  x.note = v; // set first so blur + close don't both write
+  try {
+    await write(id, () => call(() => ref(id).update({note: v})));
+    small("#noteMsg", "Spremljeno");
+  } catch (err) { x.note = prev; small("#noteMsg", errText(err)); }
+  if (openId === id) refreshDetail(); renderList();
+}
+$("#note").addEventListener("change", saveNote);
+
+$("#editForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const id = openId, x = get(id), name = $("#eName").value.trim(), group = $("#eGroup").value;
+  if (!name) return small("#editMsg", "Upiši naziv.");
+  const patch = {name, group};
+  if (group !== x.group) patch.order = Math.max(0, ...ex.filter(o => o.group === group).map(o => o.order || 0)) + 1;
+  try {
+    await write(id, () => call(() => ref(id).update(patch)));
+    Object.assign(x, patch); small("#editMsg", "Spremljeno"); refreshDetail(); render();
+  } catch (err) { small("#editMsg", errText(err)); }
+});
+function resetDel() { $("#delBox").innerHTML = `<button class="danger" type="button" data-ask>Obriši vježbu</button>`; }
+$("#delBox").addEventListener("click", async e => {
+  const x = get(openId); if (!x) return;
+  if (e.target.closest("[data-ask]")) {
+    $("#delBox").innerHTML = `<div class="confirm"><span>Obrisati „${esc(x.name)}“ i cijelu povijest? Ovo se ne može vratiti.</span><button class="danger" type="button" data-kill>Obriši</button><button class="plain" type="button" data-keep>Odustani</button></div>`;
+    return $("#delBox [data-kill]").focus();
+  }
+  if (e.target.closest("[data-keep]")) return resetDel();
+  if (!e.target.closest("[data-kill]")) return;
+  const id = x.id;
+  try {
+    await write(id, () => call(() => ref(id).delete()));
+    ex = ex.filter(o => o.id !== id); openId = null; closeSheet($("#sheet")); render();
+  } catch (err) { small("#editMsg", errText(err)); }
+});
+
+/* ---------- add ---------- */
+const opts = GROUPS.map(g => `<option>${g}</option>`).join("");
+$("#eGroup").innerHTML = $("#aGroup").innerHTML = opts;
+function openAdd(name = "") {
+  if (!db) return;
+  $("#aName").value = name; $("#aGroup").value = cur; $("#addMsg").textContent = "";
+  openSheet($("#addSheet")); $("#aName").focus();
+}
+$("#addClose").onclick = () => closeSheet($("#addSheet"));
+$("#addSheet").addEventListener("click", e => { if (e.target === e.currentTarget) closeSheet($("#addSheet")); });
+$("#addForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = $("#aName").value.trim(), group = $("#aGroup").value, m = $("#addMsg");
+  if (!name) { m.textContent = "Upiši naziv vježbe."; m.className = "msg err"; return; }
+  const order = Math.max(0, ...ex.filter(x => x.group === group).map(x => x.order || 0)) + 1;
+  const r = db.collection("exercises").doc(), data = {group, name, note: "", order, log: []};
+  try {
+    await call(() => r.set(data));
+    if (!get(r.id)) ex.push({id: r.id, ...data});
+    cur = group; q = ""; $("#q").value = "";
+    try { localStorage.setItem("gt-tab", cur); } catch {}
+    closeSheet($("#addSheet")); render(); openDetail(r.id);
+  } catch (err) { m.textContent = errText(err); m.className = "msg err"; }
+});
+
+/* ---------- rest timer ---------- */
+let tEnd = 0, tInt = 0, actx = null, wl = null;
+const tBox = $("#timer"), tBtn = $("#tBtn"), tLbl = $("#tLbl");
+function tPanel(open) { $("#tPanel").hidden = !open; tBtn.setAttribute("aria-expanded", open); $("#tExtra").hidden = !tEnd; }
+const lockScreen = () => navigator.wakeLock?.request("screen").then(l => { wl = l; l.addEventListener("release", () => wl = null); }).catch(() => {});
+function tStart(sec) {
+  try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.(); } catch {}
+  tEnd = Date.now() + sec * 1000; clearInterval(tInt); tInt = setInterval(tTick, 250);
+  tBox.classList.remove("done"); tBox.classList.add("run"); tTick(); tPanel(false);
+  if (!wl) lockScreen();
+}
+function tTick() {
+  const left = Math.ceil((tEnd - Date.now()) / 1000);
+  if (left <= 0) return tFinish();
+  tLbl.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+}
+function tReset() { clearInterval(tInt); tEnd = 0; tBox.classList.remove("run"); wl?.release().catch(() => {}); wl = null; }
+function tFinish() {
+  tReset(); tLbl.textContent = "Gotovo"; tBox.classList.add("done"); beep();
+  try { navigator.vibrate?.([200, 100, 200]); } catch {}
+  setTimeout(() => { if (!tEnd) { tBox.classList.remove("done"); tLbl.textContent = "Odmor"; } }, 6000);
+}
+function beep() {
+  if (!actx) return;
+  if (actx.state !== "running") actx.resume().catch(() => {});
+  const t = actx.currentTime;
+  [0, .25, .5].forEach(o => {
+    const g = actx.createGain(), osc = actx.createOscillator();
+    osc.frequency.value = 880;
+    g.gain.setValueAtTime(.0001, t + o); g.gain.exponentialRampToValueAtTime(.3, t + o + .02); g.gain.exponentialRampToValueAtTime(.0001, t + o + .18);
+    osc.connect(g).connect(actx.destination); osc.start(t + o); osc.stop(t + o + .2);
+  });
+}
+tBtn.onclick = () => tPanel($("#tPanel").hidden);
+$("#tPanel").addEventListener("click", e => { const b = e.target.closest("[data-sec]"); if (b) tStart(+b.dataset.sec); });
+$("#tPlus").onclick = () => { if (tEnd) { tEnd += 30000; tTick(); } };
+$("#tStop").onclick = () => { tReset(); tLbl.textContent = "Odmor"; tPanel(false); };
+document.addEventListener("visibilitychange", () => { if (tEnd && document.visibilityState === "visible") { actx?.resume?.().catch(() => {}); tTick(); if (tEnd && !wl) lockScreen(); } });
+
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("#tPanel").hidden) return tPanel(false);
+  if (!$("#addSheet").hidden) return closeSheet($("#addSheet"));
+  if (!$("#sheet").hidden) closeDetail();
+});
+
+/* ---------- data ---------- */
+async function init() {
+  render();
+  try { db = window.claude?.use ? await window.claude.use("db") : null; } catch { db = null; }
+  if (!db) { loadState = "nodb"; return render(); }
+  const timer = setTimeout(() => {
+    if (ex.length) $("#sync").textContent = "Podaci možda nisu najnoviji";
+    else { loadState = "timeout"; render(); }
+  }, 10000);
+  db.collection("exercises").onSnapshot(s => {
+    ex = s.docs.map(d => ({id: d.id, ...d.data()}));
+    if (!s.metadata.fromCache) { clearTimeout(timer); $("#sync").textContent = ""; }
+    const first = loadState !== "ok";
+    if (!s.metadata.fromCache || ex.length) loadState = "ok";
+    render(); if (first && loadState === "ok") centerTab(); if (openId) refreshDetail();
+  }, e => {
+    clearTimeout(timer); errCode = e.code;
+    if (ex.length) $("#sync").textContent = "Veza s bazom je prekinuta";
+    else loadState = "error";
+    render();
+  });
+}
+init();
+</script>

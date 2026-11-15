@@ -1,0 +1,659 @@
+{
+ "dumbell-kosi-bench": {
+  "group": "Prsa",
+  "name": "Dumbell kosi bench",
+  "note": "",
+  "order": 0,
+  "log": [
+   {
+    "w": 25,
+    "r": 8,
+    "d": "2026-11-10"
+   }
+  ]
+ },
+ "dumbell-kosi-bench-45": {
+  "group": "Prsa",
+  "name": "Dumbell kosi bench (45°)",
+  "note": "",
+  "order": 1,
+  "log": [
+   {
+    "w": 22.5,
+    "r": 7,
+    "d": "2026-03-05"
+   }
+  ]
+ },
+ "dumbell-ravni-bench": {
+  "group": "Prsa",
+  "name": "Dumbell ravni bench",
+  "note": "",
+  "order": 2,
+  "log": [
+   {
+    "w": 27.5,
+    "r": 7,
+    "d": "2026-09-14"
+   }
+  ]
+ },
+ "chest-flies-machine": {
+  "group": "Prsa",
+  "name": "Chest flies machine",
+  "note": "",
+  "order": 3,
+  "log": [
+   {
+    "w": 50,
+    "r": 4,
+    "d": "2026-06-30"
+   }
+  ]
+ },
+ "ravni-chest-press": {
+  "group": "Prsa",
+  "name": "Ravni chest press",
+  "note": "",
+  "order": 4,
+  "log": [
+   {
+    "w": 70,
+    "r": 7,
+    "d": "2026-11-14"
+   }
+  ]
+ },
+ "kosi-bench": {
+  "group": "Prsa",
+  "name": "Kosi bench",
+  "note": "",
+  "order": 5,
+  "log": [
+   {
+    "w": 60,
+    "r": 4,
+    "d": "2026-02-10"
+   }
+  ]
+ },
+ "ravni-bench": {
+  "group": "Prsa",
+  "name": "Ravni bench",
+  "note": "",
+  "order": 6,
+  "log": [
+   {
+    "w": 65,
+    "r": 5,
+    "d": "2026-02-16"
+   }
+  ]
+ },
+ "kosi-chest-press": {
+  "group": "Prsa",
+  "name": "Kosi chest press",
+  "note": "",
+  "order": 7,
+  "log": []
+ },
+ "dips": {
+  "group": "Prsa",
+  "name": "Dips",
+  "note": "",
+  "order": 8,
+  "log": [
+   {
+    "w": 0,
+    "r": 8,
+    "d": "2026-06-15"
+   }
+  ]
+ },
+ "ravni-bench-1-rep-max": {
+  "group": "Prsa",
+  "name": "Ravni bench 1 rep max",
+  "note": "",
+  "order": 9,
+  "log": [
+   {
+    "w": 75,
+    "r": 1,
+    "d": "2026-11-03"
+   }
+  ]
+ },
+ "chest-flies-cables": {
+  "group": "Prsa",
+  "name": "Chest flies cables",
+  "note": "15 ×2",
+  "order": 10,
+  "log": [
+   {
+    "w": 15,
+    "r": 7,
+    "d": "2026-11-10"
+   }
+  ]
+ },
+ "cable-push-down": {
+  "group": "Triceps",
+  "name": "Cable push down",
+  "note": "",
+  "order": 11,
+  "log": [
+   {
+    "w": 30,
+    "r": 9,
+    "d": "2026-02-26"
+   }
+  ]
+ },
+ "upwards-cable-push": {
+  "group": "Triceps",
+  "name": "Upwards cable push",
+  "note": "",
+  "order": 12,
+  "log": [
+   {
+    "w": 22.5,
+    "r": 6,
+    "d": "2026-02-21"
+   }
+  ]
+ },
+ "dumbell-skull-crushers": {
+  "group": "Triceps",
+  "name": "Dumbell skull crushers",
+  "note": "",
+  "order": 13,
+  "log": [
+   {
+    "w": 10,
+    "r": 10,
+    "d": "2026-02-06"
+   }
+  ]
+ },
+ "one-arm-cable-push-down": {
+  "group": "Triceps",
+  "name": "One arm cable push down",
+  "note": "",
+  "order": 14,
+  "log": [
+   {
+    "w": 10,
+    "r": 8,
+    "d": "2026-02-26"
+   }
+  ]
+ },
+ "seated-tricep-pushdown-sa-strane": {
+  "group": "Triceps",
+  "name": "Seated tricep pushdown (sa strane)",
+  "note": "",
+  "order": 15,
+  "log": [
+   {
+    "w": 32.5,
+    "r": 7,
+    "d": "2026-11-10"
+   }
+  ]
+ },
+ "smith-machine-bench-triceps": {
+  "group": "Triceps",
+  "name": "Smith machine bench triceps",
+  "note": "",
+  "order": 16,
+  "log": [
+   {
+    "w": 50,
+    "r": 10,
+    "d": "2026-11-10"
+   }
+  ]
+ },
+ "dumbell-shoulder-press": {
+  "group": "Ramena",
+  "name": "Dumbell shoulder press",
+  "note": "",
+  "order": 17,
+  "log": [
+   {
+    "w": 17.5,
+    "r": 10,
+    "d": "2026-03-07"
+   }
+  ]
+ },
+ "dumbell-lateral-raises": {
+  "group": "Ramena",
+  "name": "Dumbell lateral raises",
+  "note": "",
+  "order": 18,
+  "log": [
+   {
+    "w": 10,
+    "r": 8,
+    "d": "2026-01-26"
+   }
+  ]
+ },
+ "machine-shoulder-press": {
+  "group": "Ramena",
+  "name": "Machine shoulder press",
+  "note": "",
+  "order": 19,
+  "log": [
+   {
+    "w": 60,
+    "r": 5.5,
+    "d": "2026-01-30"
+   }
+  ]
+ },
+ "rear-delts-pull": {
+  "group": "Ramena",
+  "name": "Rear delts pull",
+  "note": "",
+  "order": 20,
+  "log": [
+   {
+    "w": 41,
+    "r": 6,
+    "d": "2026-11-04"
+   }
+  ]
+ },
+ "shrugs": {
+  "group": "Ramena",
+  "name": "Shrugs",
+  "note": "",
+  "order": 21,
+  "log": [
+   {
+    "w": 30,
+    "r": 10,
+    "d": "2026-02-26"
+   }
+  ]
+ },
+ "face-pull": {
+  "group": "Ramena",
+  "name": "Face pull",
+  "note": "",
+  "order": 22,
+  "log": [
+   {
+    "w": 17.5,
+    "r": 10,
+    "d": "2026-03-07"
+   }
+  ]
+ },
+ "dumbell-raises-super-set": {
+  "group": "Forearms",
+  "name": "Dumbell raises super set",
+  "note": "Super set: 10 / 5 ponavljanja",
+  "order": 23,
+  "log": [
+   {
+    "w": 7.5,
+    "r": 10,
+    "d": "2026-01-26"
+   }
+  ]
+ },
+ "leg-curl": {
+  "group": "Noge",
+  "name": "Leg curl",
+  "note": "",
+  "order": 24,
+  "log": [
+   {
+    "w": 110,
+    "r": 9,
+    "d": "2026-11-09"
+   }
+  ]
+ },
+ "hack-squat": {
+  "group": "Noge",
+  "name": "Hack squat",
+  "note": "",
+  "order": 25,
+  "log": [
+   {
+    "w": 110,
+    "r": 7,
+    "d": "2026-03-03"
+   }
+  ]
+ },
+ "rdl": {
+  "group": "Noge",
+  "name": "RDL",
+  "note": "",
+  "order": 26,
+  "log": [
+   {
+    "w": 90,
+    "r": 6,
+    "d": "2026-11-13"
+   }
+  ]
+ },
+ "listovi-leg-press": {
+  "group": "Noge",
+  "name": "Listovi - leg press",
+  "note": "",
+  "order": 27,
+  "log": [
+   {
+    "w": 155,
+    "r": 10,
+    "d": "2026-01-28"
+   }
+  ]
+ },
+ "leg-extension": {
+  "group": "Noge",
+  "name": "Leg extension",
+  "note": "",
+  "order": 28,
+  "log": [
+   {
+    "w": 110,
+    "r": 11,
+    "d": "2026-11-05"
+   }
+  ]
+ },
+ "abductor-adductor": {
+  "group": "Noge",
+  "name": "Abductor/adductor",
+  "note": "",
+  "order": 29,
+  "log": [
+   {
+    "w": 70,
+    "r": 8,
+    "d": "2026-01-28"
+   }
+  ]
+ },
+ "free-weight-squat": {
+  "group": "Noge",
+  "name": "Free weight squat",
+  "note": "",
+  "order": 30,
+  "log": [
+   {
+    "w": 65,
+    "r": 7,
+    "d": "2026-02-07"
+   }
+  ]
+ },
+ "smith-machine-bulgarian": {
+  "group": "Noge",
+  "name": "Smith machine bulgarian",
+  "note": "15 + šipka",
+  "order": 31,
+  "log": [
+   {
+    "w": 15,
+    "r": 6,
+    "d": "2026-02-07"
+   }
+  ]
+ },
+ "smith-machine-squat": {
+  "group": "Noge",
+  "name": "Smith machine squat",
+  "note": "60 + šipka",
+  "order": 32,
+  "log": [
+   {
+    "w": 60,
+    "r": 10,
+    "d": "2026-11-05"
+   }
+  ]
+ },
+ "ravni-leg-press": {
+  "group": "Noge",
+  "name": "Ravni leg press",
+  "note": "",
+  "order": 33,
+  "log": [
+   {
+    "w": 146,
+    "r": 7,
+    "d": "2026-02-24"
+   }
+  ]
+ },
+ "pull-up-close-grip": {
+  "group": "Leđa",
+  "name": "Pull up close grip",
+  "note": "",
+  "order": 34,
+  "log": [
+   {
+    "w": 0,
+    "r": 10,
+    "d": "2026-11-11"
+   }
+  ]
+ },
+ "pull-up-wide-grip": {
+  "group": "Leđa",
+  "name": "Pull up wide grip",
+  "note": "",
+  "order": 35,
+  "log": [
+   {
+    "w": 0,
+    "r": 9,
+    "d": "2026-02-21"
+   }
+  ]
+ },
+ "pull-up-extra-wide-grip": {
+  "group": "Leđa",
+  "name": "Pull up extra wide grip",
+  "note": "",
+  "order": 36,
+  "log": [
+   {
+    "w": 0,
+    "r": 5,
+    "d": "2026-02-26"
+   }
+  ]
+ },
+ "seated-row-close-grip": {
+  "group": "Leđa",
+  "name": "Seated row close grip",
+  "note": "",
+  "order": 37,
+  "log": [
+   {
+    "w": 67.5,
+    "r": 5,
+    "d": "2026-03-02"
+   }
+  ]
+ },
+ "seated-row-wide-grip": {
+  "group": "Leđa",
+  "name": "Seated row wide grip",
+  "note": "",
+  "order": 38,
+  "log": [
+   {
+    "w": 67.5,
+    "r": 7,
+    "d": "2026-11-04"
+   }
+  ]
+ },
+ "lat-pulldown-close-grip": {
+  "group": "Leđa",
+  "name": "Lat pulldown close grip",
+  "note": "",
+  "order": 39,
+  "log": [
+   {
+    "w": 55,
+    "r": 10,
+    "d": "2026-02-06"
+   }
+  ]
+ },
+ "lat-pulldown-wide-grip": {
+  "group": "Leđa",
+  "name": "Lat pulldown wide grip",
+  "note": "",
+  "order": 40,
+  "log": [
+   {
+    "w": 70,
+    "r": 7,
+    "d": "2026-11-04"
+   }
+  ]
+ },
+ "chest-supported-row-jedna-ruka": {
+  "group": "Leđa",
+  "name": "Chest supported row (jedna ruka)",
+  "note": "",
+  "order": 41,
+  "log": [
+   {
+    "w": 30,
+    "r": 6,
+    "d": "2026-06-02"
+   }
+  ]
+ },
+ "chin-up": {
+  "group": "Leđa",
+  "name": "Chin up",
+  "note": "",
+  "order": 42,
+  "log": [
+   {
+    "w": 0,
+    "r": 10,
+    "d": "2026-02-23"
+   }
+  ]
+ },
+ "lat-pulldown-close-grip-stacionarno": {
+  "group": "Leđa",
+  "name": "Lat pulldown close grip stacionarno",
+  "note": "Ne znam točan naziv sprave",
+  "order": 43,
+  "log": [
+   {
+    "w": 72.5,
+    "r": 6,
+    "d": "2026-11-14"
+   }
+  ]
+ },
+ "preacher": {
+  "group": "Biceps",
+  "name": "Preacher",
+  "note": "25 ×2 · sjedalo na 7",
+  "order": 44,
+  "log": [
+   {
+    "w": 25,
+    "r": 8,
+    "d": "2026-10-29"
+   }
+  ]
+ },
+ "hammer-curls": {
+  "group": "Biceps",
+  "name": "Hammer curls",
+  "note": "",
+  "order": 45,
+  "log": [
+   {
+    "w": 12.5,
+    "r": 9,
+    "d": "2026-02-23"
+   }
+  ]
+ },
+ "hammer-curls-cable": {
+  "group": "Biceps",
+  "name": "Hammer curls (cable)",
+  "note": "",
+  "order": 46,
+  "log": [
+   {
+    "w": 22.5,
+    "r": 10,
+    "d": "2026-06-30"
+   }
+  ]
+ },
+ "barbell-preacher": {
+  "group": "Biceps",
+  "name": "Barbell preacher",
+  "note": "Šipka +10",
+  "order": 47,
+  "log": [
+   {
+    "w": 10,
+    "r": 10,
+    "d": "2026-02-03"
+   }
+  ]
+ },
+ "bayesian-cable-curls": {
+  "group": "Biceps",
+  "name": "Bayesian cable curls",
+  "note": "",
+  "order": 48,
+  "log": [
+   {
+    "w": 15,
+    "r": 6,
+    "d": "2026-02-13"
+   }
+  ]
+ },
+ "bayesian-dumbell-curls": {
+  "group": "Biceps",
+  "name": "Bayesian dumbell curls",
+  "note": "",
+  "order": 49,
+  "log": [
+   {
+    "w": 12.5,
+    "r": 8,
+    "d": "2026-11-04"
+   }
+  ]
+ },
+ "hammer-barbell": {
+  "group": "Biceps",
+  "name": "Hammer barbell",
+  "note": "",
+  "order": 50,
+  "log": [
+   {
+    "w": 25,
+    "r": 8,
+    "d": "2026-11-04"
+   }
+  ]
+ }
+}

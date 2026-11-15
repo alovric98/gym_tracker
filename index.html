@@ -1,3 +1,6 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gym Tracker</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,7 +20,10 @@
   --f:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --rc:16px; --ri:12px;
 }
-html,body{background:var(--bg);color:var(--fg)}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;background:var(--bg);color:var(--fg)}
+[hidden]{display:none!important}
+img{max-width:100%}
 body{font:15px/1.45 var(--f);-webkit-font-smoothing:antialiased}
 body.lock{overflow:hidden}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
@@ -31,6 +37,10 @@ button{cursor:pointer}
 .hello p{margin:0;color:var(--mut);font-size:14px}
 .hello h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.02em}
 .sync{font-size:13px;color:var(--orange);text-align:right}
+.hello-r{display:flex;align-items:center;gap:10px;min-width:0}
+.mode{margin:4px 0 0;font-size:13px;color:var(--mut)}
+.data-btns{display:flex;flex-wrap:wrap;gap:8px}
+.data-btns .ghost{flex:1;height:52px}
 .sec{margin:22px 0 12px;font-size:20px;font-weight:700;letter-spacing:-.01em}
 
 .rings{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:18px 10px;background:var(--s1);border-radius:var(--rc)}
@@ -175,7 +185,10 @@ h3 small{font-size:13px;font-weight:600;color:var(--lime)}
   <div class="wrap">
     <header class="hello">
       <div><p id="today"></p><h1>Bok</h1></div>
-      <span id="sync" class="sync" role="status"></span>
+      <div class="hello-r">
+        <span id="sync" class="sync" role="status"></span>
+        <button id="dataBtn" class="round" type="button" aria-label="Podaci: izvoz i uvoz"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v13M4.5 13.5 8 17l3.5-3.5M16 20V7M12.5 10.5 16 7l3.5 3.5"/></svg></button>
+      </div>
     </header>
     <h2 class="sec">Tvoja aktivnost</h2>
     <div id="rings" class="rings" aria-label="Aktivnost"></div>
@@ -257,6 +270,25 @@ h3 small{font-size:13px;font-weight:600;color:var(--lime)}
   </div>
 </section>
 
+<section id="dataSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="dataTitle">
+  <div class="panel small">
+    <div class="sh-head">
+      <div><h2 id="dataTitle">Podaci</h2><p id="modeHint" class="mode"></p></div>
+      <button id="dataClose" class="round" type="button" aria-label="Zatvori"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="sh-body">
+      <p class="muted" style="margin:0">Sigurnosna kopija svih vježbi i unosa kao JSON datoteka.</p>
+      <div class="data-btns">
+        <button id="expBtn" class="ghost" type="button">Izvoz</button>
+        <button id="impBtn" class="ghost" type="button">Uvoz</button>
+        <input id="impFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div id="impConfirm"></div>
+      <p id="dataMsg" class="msg" role="status"></p>
+    </div>
+  </div>
+</section>
+
 <div id="timer" class="timer">
   <div id="tPanel" class="t-panel" hidden>
     <p class="lbl">Odmor</p>
@@ -312,6 +344,7 @@ let delIdx = -1, lastFocus = null;
 try { const g = localStorage.getItem("gt-tab"); if (GROUPS.includes(g)) cur = g; } catch {}
 const get = id => ex.find(x => x.id === id);
 const ref = id => db.collection("exercises").doc(id);
+let store = null, dl = null;
 
 // One write at a time per document; retry once on a transient failure.
 const chain = {};
@@ -329,6 +362,70 @@ const errText = e => ({
   quota_exceeded: "Baza je puna. Obriši vježbe koje ne koristiš pa pokušaj ponovno.",
   revoked: "Pristup podacima je prekinut. Otvori stranicu ponovno.",
 })[e?.code] || "Spremanje nije uspjelo. Provjeri vezu i pokušaj ponovno.";
+
+/* ---------- storage: claude.ai db, or this browser ---------- */
+const KEY = "gymtracker.v1";
+const dbStore = {
+  mode: "db",
+  newId: () => db.collection("exercises").doc().id,
+  set: (id, d) => call(() => ref(id).set(d)),
+  update: (id, p) => call(() => ref(id).update(p)),
+  del: id => call(() => ref(id).delete()),
+  async replaceAll(m) {
+    const old = ex.map(x => x.id);
+    for (const [id, d] of Object.entries(m)) await call(() => ref(id).set(d));
+    for (const id of old) if (!(id in m)) await call(() => ref(id).delete());
+  },
+};
+function localStore(map) {
+  const persist = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(map)); }
+    catch { $("#sync").textContent = "Browser ne sprema podatke, promjene će se izgubiti"; }
+  };
+  const emit = () => { ex = Object.entries(map).map(([id, d]) => ({id, ...structuredClone(d)})); loadState = "ok"; render(); if (openId) refreshDetail(); };
+  const done = () => { persist(); emit(); };
+  return {
+    mode: "local", emit,
+    newId: () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    async set(id, d) { map[id] = structuredClone(d); done(); },
+    async update(id, p) { if (!map[id]) throw {code: "invalid_argument"}; Object.assign(map[id], structuredClone(p)); done(); },
+    async del(id) { delete map[id]; done(); },
+    async replaceAll(m) { for (const k in map) delete map[k]; Object.assign(map, structuredClone(m)); done(); },
+  };
+}
+async function startLocal() {
+  let map = {};
+  try {
+    const raw = localStorage.getItem(KEY);
+    try { if (raw) map = JSON.parse(raw) || {}; }
+    catch { localStorage.setItem(KEY + ".corrupt", raw); $("#sync").textContent = "Spremljeni podaci su oštećeni, kopija je sačuvana"; }
+  } catch { $("#sync").textContent = "Browser ne sprema podatke, promjene će se izgubiti"; }
+  store = localStore(map);
+  if (!Object.keys(map).length) {
+    try {
+      const r = await fetch("seed.json", {cache: "no-store"});
+      const [m] = r.ok ? validate(await r.json()) : [];
+      if (m) { await store.replaceAll(m); return centerTab(); }
+    } catch {}
+  }
+  store.emit(); centerTab();
+}
+
+// Import shape: {id: {group, name, note?, order?, log: [{w, r, d}]}}. Returns [cleanMap] or [null, reason].
+const isDay = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d));
+function validate(m) {
+  if (!m || typeof m !== "object" || Array.isArray(m)) return [null, "datoteka nije objekt vježbi"];
+  const out = {};
+  for (const [id, d] of Object.entries(m)) {
+    if (!/^[A-Za-z0-9_\-.~:@+]{1,200}$/.test(id) || /^\.\.?$/.test(id)) return [null, `neispravan ID „${id}“`];
+    if (!d || typeof d !== "object" || typeof d.name !== "string" || !d.name.trim()) return [null, `vježba ${id} nema naziv`];
+    if (!GROUPS.includes(d.group)) return [null, `nepoznata grupa kod „${d.name}“`];
+    if (!Array.isArray(d.log) || !d.log.every(e => e && Number.isFinite(e.w) && e.w >= 0 && Number.isFinite(e.r) && e.r > 0 && isDay(e.d)))
+      return [null, `neispravni unosi kod „${d.name}“`];
+    out[id] = {group: d.group, name: d.name.trim(), note: typeof d.note === "string" ? d.note : "", order: Number.isFinite(d.order) ? d.order : 0, log: d.log.map(({w, r, d}) => ({w, r, d}))};
+  }
+  return [out];
+}
 
 /* ---------- home ---------- */
 $("#today").textContent = new Date().toLocaleDateString("hr-HR", {weekday: "long", day: "numeric", month: "long"});
@@ -358,7 +455,6 @@ function renderTabs() {
 function stateHtml() {
   const s = {
     loading: ["Učitavam vježbe…", ""],
-    nodb: ["Podaci nisu dostupni", "Ovdje se ne mogu učitati spremljeni treninzi. Otvori stranicu na claude.ai dok si prijavljen."],
     timeout: ["Nema veze s bazom", "Podaci se još ne mogu dohvatiti. Stranica nastavlja pokušavati, provjeri internet."],
     error: ["Učitavanje nije uspjelo", `Otvori stranicu ponovno. (${esc(errCode)})`],
   }[loadState];
@@ -410,13 +506,13 @@ $("#list").addEventListener("click", e => {
 
 /* ---------- sheets ---------- */
 function openSheet(el) {
-  if ($("#sheet").hidden && $("#addSheet").hidden) lastFocus = document.activeElement;
+  if ($("#sheet").hidden && $("#addSheet").hidden && $("#dataSheet").hidden) lastFocus = document.activeElement;
   $("#app").inert = true; document.body.classList.add("lock"); el.hidden = false;
-  $("#timer").hidden = !$("#addSheet").hidden;
+  $("#timer").hidden = !$("#addSheet").hidden || !$("#dataSheet").hidden;
 }
 function closeSheet(el) {
   el.hidden = true;
-  $("#timer").hidden = !$("#addSheet").hidden;
+  $("#timer").hidden = !$("#addSheet").hidden || !$("#dataSheet").hidden;
   if (!$("#sheet").hidden) return $("#close").focus();
   $("#app").inert = false; document.body.classList.remove("lock");
   // render() rebuilds rows, so refocus the row for the same exercise.
@@ -515,7 +611,7 @@ $("#logForm").addEventListener("submit", async e => {
       const x = get(id), old = x.log || [];
       pr = beats(entry, old.filter(p => p.d <= entry.d));
       const log = [...old, entry];
-      await call(() => ref(id).update({log}));
+      await store.update(id, {log});
       x.log = log;
     });
     msg(pr ? `Novi PR · ${w ? num(w) + " kg" : "BW"} × ${num(r)}` : "Spremljeno", pr ? "pr" : "ok");
@@ -533,7 +629,7 @@ $("#hist").addEventListener("click", async e => {
   try {
     await write(id, async () => {
       const x = get(id), log = byDate(x.log); log.splice(i, 1);
-      await call(() => ref(id).update({log}));
+      await store.update(id, {log});
       x.log = log;
     });
     msg("Unos obrisan", "ok");
@@ -546,7 +642,7 @@ async function saveNote() {
   const v = $("#note").value.trim(), prev = x.note || ""; if (v === prev) return;
   x.note = v; // set first so blur + close don't both write
   try {
-    await write(id, () => call(() => ref(id).update({note: v})));
+    await write(id, () => store.update(id, {note: v}));
     small("#noteMsg", "Spremljeno");
   } catch (err) { x.note = prev; small("#noteMsg", errText(err)); }
   if (openId === id) refreshDetail(); renderList();
@@ -560,7 +656,7 @@ $("#editForm").addEventListener("submit", async e => {
   const patch = {name, group};
   if (group !== x.group) patch.order = Math.max(0, ...ex.filter(o => o.group === group).map(o => o.order || 0)) + 1;
   try {
-    await write(id, () => call(() => ref(id).update(patch)));
+    await write(id, () => store.update(id, patch));
     Object.assign(x, patch); small("#editMsg", "Spremljeno"); refreshDetail(); render();
   } catch (err) { small("#editMsg", errText(err)); }
 });
@@ -575,7 +671,7 @@ $("#delBox").addEventListener("click", async e => {
   if (!e.target.closest("[data-kill]")) return;
   const id = x.id;
   try {
-    await write(id, () => call(() => ref(id).delete()));
+    await write(id, () => store.del(id));
     ex = ex.filter(o => o.id !== id); openId = null; closeSheet($("#sheet")); render();
   } catch (err) { small("#editMsg", errText(err)); }
 });
@@ -584,7 +680,7 @@ $("#delBox").addEventListener("click", async e => {
 const opts = GROUPS.map(g => `<option>${g}</option>`).join("");
 $("#eGroup").innerHTML = $("#aGroup").innerHTML = opts;
 function openAdd(name = "") {
-  if (!db) return;
+  if (!store) return;
   $("#aName").value = name; $("#aGroup").value = cur; $("#addMsg").textContent = "";
   openSheet($("#addSheet")); $("#aName").focus();
 }
@@ -595,14 +691,59 @@ $("#addForm").addEventListener("submit", async e => {
   const name = $("#aName").value.trim(), group = $("#aGroup").value, m = $("#addMsg");
   if (!name) { m.textContent = "Upiši naziv vježbe."; m.className = "msg err"; return; }
   const order = Math.max(0, ...ex.filter(x => x.group === group).map(x => x.order || 0)) + 1;
-  const r = db.collection("exercises").doc(), data = {group, name, note: "", order, log: []};
+  const id = store.newId(), data = {group, name, note: "", order, log: []};
   try {
-    await call(() => r.set(data));
-    if (!get(r.id)) ex.push({id: r.id, ...data});
+    await store.set(id, data);
+    if (!get(id)) ex.push({id, ...data});
     cur = group; q = ""; $("#q").value = "";
     try { localStorage.setItem("gt-tab", cur); } catch {}
-    closeSheet($("#addSheet")); render(); openDetail(r.id);
+    closeSheet($("#addSheet")); render(); openDetail(id);
   } catch (err) { m.textContent = errText(err); m.className = "msg err"; }
+});
+
+/* ---------- backup ---------- */
+let pendingImport = null;
+const dataMsg = (t, cls = "") => { $("#dataMsg").textContent = t; $("#dataMsg").className = "msg " + cls; };
+$("#dataBtn").onclick = () => {
+  $("#modeHint").textContent = store?.mode === "db" ? "Spremljeno na claude.ai" : "Spremljeno u ovom browseru";
+  $("#expBtn").hidden = store?.mode === "db" && !dl;
+  $("#impBtn").disabled = !store;
+  $("#impConfirm").innerHTML = ""; pendingImport = null; dataMsg("");
+  openSheet($("#dataSheet")); $("#dataClose").focus();
+};
+$("#dataClose").onclick = () => closeSheet($("#dataSheet"));
+$("#dataSheet").addEventListener("click", e => { if (e.target === e.currentTarget) closeSheet($("#dataSheet")); });
+$("#expBtn").onclick = async () => {
+  const map = Object.fromEntries(ex.map(({id, ...d}) => [id, {group: d.group, name: d.name, note: d.note || "", order: d.order ?? 0, log: byDate(d.log)}]));
+  const filename = `gym-tracker-${iso()}.json`, data = JSON.stringify(map, null, 2);
+  try {
+    if (store.mode === "db") await dl.save({filename, data});
+    else {
+      const a = document.createElement("a"), url = URL.createObjectURL(new Blob([data], {type: "application/json"}));
+      a.href = url; a.download = filename; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    dataMsg(`Izvezeno ${ex.length} ${plural(ex.length, "vježba", "vježbe", "vježbi")}.`, "ok");
+  } catch (e) { dataMsg(e?.code === "declined" ? "Izvoz otkazan." : "Izvoz nije uspio.", "err"); }
+};
+$("#impBtn").onclick = () => $("#impFile").click();
+$("#impFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  let m, why;
+  try { [m, why] = validate(JSON.parse(await f.text())); } catch { why = "datoteka nije ispravan JSON"; }
+  if (!m) { $("#impConfirm").innerHTML = ""; return dataMsg(`Uvoz odbijen: ${why}.`, "err"); }
+  pendingImport = m; dataMsg("");
+  const n = Object.keys(m).length;
+  $("#impConfirm").innerHTML = `<div class="confirm"><span>Zamijeniti sve podatke s ${n} ${plural(n, "vježbom", "vježbe", "vježbi")} iz datoteke?</span><button class="danger" type="button" data-imp>Zamijeni</button><button class="plain" type="button" data-cancel>Odustani</button></div>`;
+  $("#impConfirm [data-imp]").focus();
+});
+$("#impConfirm").addEventListener("click", async e => {
+  if (e.target.closest("[data-cancel]")) { pendingImport = null; $("#impConfirm").innerHTML = ""; return; }
+  if (!e.target.closest("[data-imp]") || !pendingImport) return;
+  const m = pendingImport, n = Object.keys(m).length; pendingImport = null;
+  $("#impConfirm").innerHTML = ""; dataMsg("Uvozim…");
+  try { await store.replaceAll(m); dataMsg(`Uvezeno ${n} ${plural(n, "vježba", "vježbe", "vježbi")}.`, "ok"); }
+  catch (err) { dataMsg(errText(err) + " Dio podataka možda je već zamijenjen.", "err"); }
 });
 
 /* ---------- rest timer ---------- */
@@ -648,6 +789,7 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (!$("#tPanel").hidden) return tPanel(false);
   if (!$("#addSheet").hidden) return closeSheet($("#addSheet"));
+  if (!$("#dataSheet").hidden) return closeSheet($("#dataSheet"));
   if (!$("#sheet").hidden) closeDetail();
 });
 
@@ -655,7 +797,9 @@ document.addEventListener("keydown", e => {
 async function init() {
   render();
   try { db = window.claude?.use ? await window.claude.use("db") : null; } catch { db = null; }
-  if (!db) { loadState = "nodb"; return render(); }
+  if (!db) return startLocal();
+  store = dbStore;
+  try { dl = await window.claude.use("downloads"); } catch { dl = null; }
   const timer = setTimeout(() => {
     if (ex.length) $("#sync").textContent = "Podaci možda nisu najnoviji";
     else { loadState = "timeout"; render(); }

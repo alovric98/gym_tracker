@@ -41,13 +41,8 @@ button{cursor:pointer;-webkit-user-select:none;user-select:none}
 .sync:empty{display:none}
 .round{position:relative;flex:none;width:44px;height:44px;display:grid;place-items:center;background:var(--s2);border:0;border-radius:50%;color:var(--fg)}
 .round:active{background:var(--s3)}
-#dataBtn::after{content:"";position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px var(--s2);display:none}
-#dataBtn[data-s="ok"]::after{display:block;background:var(--acc)}
-#dataBtn[data-s="wait"]::after,#dataBtn[data-s="off"]::after{display:block;background:var(--warn)}
-#dataBtn[data-s="err"]::after{display:block;background:var(--red)}
-.cta{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:12px;padding:12px 12px 12px 16px;background:var(--s1);border:1px solid var(--line);border-radius:var(--r);color:var(--fg);text-align:left}
-.cta span{flex:1;font-size:14px;color:var(--mut)}
-.cta b{flex:none;padding:9px 14px;border-radius:999px;background:var(--acc);color:var(--on-acc);font-size:14px}
+.login{flex:none;height:40px;padding:0 18px;background:var(--acc);color:var(--on-acc);border:0;border-radius:20px;font-size:15px;font-weight:700}
+.login.in{background:var(--s2);color:var(--fg)}
 
 /* this week */
 .week{padding:16px}
@@ -198,11 +193,8 @@ textarea.inp{height:auto;min-height:76px;padding:12px 14px;line-height:1.4;resiz
 .more .inp{background:var(--s2)}
 
 /* data + add sheets */
-.mode{margin:4px 0 0;font-size:13px;color:var(--mut)}
-.grp{display:flex;flex-direction:column;gap:10px}
-.grp:has(> #cloud:empty){display:none}
-.data-btns{display:flex;gap:8px}
-.data-btns .ghost,.data-btns .primary{flex:1;height:48px;font-size:15px}
+.link{min-height:44px;background:none;border:0;color:var(--mut);font-size:15px}
+.link b{color:var(--acc)}
 .edit .msg:empty{display:none}
 .panel.small .inp,.panel.small .ghost{background:var(--s2)}
 
@@ -230,10 +222,9 @@ textarea.inp{height:auto;min-height:76px;padding:12px 14px;line-height:1.4;resiz
       <div><p id="today" class="eyebrow"></p><h1>Trening</h1></div>
       <div class="top-r">
         <span id="sync" class="sync" role="status"></span>
-        <button id="dataBtn" class="round" type="button" aria-label="Oblak i sigurnosna kopija"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.46A3.75 3.75 0 0 1 17.25 18.5H7z"/></svg></button>
+        <button id="dataBtn" class="login" type="button" hidden>Prijava</button>
       </div>
     </header>
-    <button id="cloudCta" class="cta" type="button" hidden><span>Napredak je spremljen samo na ovom uređaju.</span><b>Spremi u oblak</b></button>
     <section id="week" class="week card" aria-label="Ovaj tjedan"></section>
   </div>
   <div class="bar">
@@ -319,23 +310,10 @@ textarea.inp{height:auto;min-height:76px;padding:12px 14px;line-height:1.4;resiz
 <section id="dataSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="dataTitle">
   <div class="panel small">
     <div class="sh-head">
-      <div><h2 id="dataTitle">Podaci</h2><p id="modeHint" class="mode"></p></div>
+      <div><h2 id="dataTitle">Prijava</h2></div>
       <button id="dataClose" class="round" type="button" aria-label="Zatvori"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <div class="sh-body">
-      <section class="grp"><p class="eyebrow">Oblak</p><div id="cloud" class="edit"></div></section>
-      <section class="grp">
-        <p class="eyebrow">Sigurnosna kopija</p>
-        <p class="muted" style="margin:0">JSON datoteka sa svim vježbama i unosima.</p>
-        <div class="data-btns">
-          <button id="expBtn" class="ghost" type="button">Izvoz</button>
-          <button id="impBtn" class="ghost" type="button">Uvoz</button>
-          <input id="impFile" type="file" accept=".json,application/json" hidden>
-        </div>
-        <div id="impConfirm"></div>
-        <p id="dataMsg" class="msg" role="status"></p>
-      </section>
-    </div>
+    <div class="sh-body"><div id="cloud" class="edit"></div></div>
   </div>
 </section>
 
@@ -400,7 +378,7 @@ let delIdx = -1, lastFocus = null;
 try { const g = localStorage.getItem("gt-tab"); if (GROUPS.includes(g)) cur = g; } catch {}
 const get = id => ex.find(x => x.id === id);
 const ref = id => db.collection("exercises").doc(id);
-let store = null, dl = null;
+let store = null;
 
 // One write at a time per document; retry once on a transient failure.
 const chain = {};
@@ -427,11 +405,6 @@ const dbStore = {
   set: (id, d) => call(() => ref(id).set(d)),
   update: (id, p) => call(() => ref(id).update(p)),
   del: id => call(() => ref(id).delete()),
-  async replaceAll(m) {
-    const old = ex.map(x => x.id);
-    for (const [id, d] of Object.entries(m)) await call(() => ref(id).set(d));
-    for (const id of old) if (!(id in m)) await call(() => ref(id).delete());
-  },
 };
 function localStore(map) {
   const persist = () => {
@@ -485,11 +458,9 @@ function touch(ids) {
 }
 function syncLbl() {
   const n = dirty.size;
-  $("#dataBtn").dataset.s = !sb ? "" : !user ? "off" : syncErr ? "err" : n ? "wait" : "ok";
-  $("#cloudCta").hidden = !sb || !!user;
-  $("#sync").textContent = !sb || !user ? ""
-    : syncErr ? "Oblak: " + syncErr
-    : n ? (navigator.onLine ? "Spremam…" : `${n} ${plural(n, "promjena čeka", "promjene čekaju", "promjena čeka")} vezu`) : "";
+  const btn = $("#dataBtn");
+  btn.hidden = !sb; btn.textContent = user ? "Račun" : "Prijava"; btn.classList.toggle("in", !!user);
+  $("#sync").textContent = !user ? "" : syncErr ? "Nije spremljeno" : n && !navigator.onLine ? "Čeka vezu" : "";
   if (!$("#dataSheet").hidden) renderCloud();
 }
 async function push() {
@@ -513,7 +484,7 @@ async function pull() {
   const {data, error} = await sb.from("exercises").select("id,data");
   if (error) { syncErr = navigator.onLine ? "čitanje nije uspjelo" : ""; console.warn("pull", error); return syncLbl(); }
   const [cloud] = validate(Object.fromEntries(data.map(r => [r.id, r.data])));
-  if (!cloud) { syncErr = "podaci u oblaku su neispravni"; return syncLbl(); }
+  if (!cloud) { syncErr = "neispravni podaci"; return syncLbl(); }
   const map = store.map;
   if (lsGet(SYNCED) !== user.id) {
     // First sync on this device: union every exercise's sets so nothing entered here or elsewhere is dropped.
@@ -541,41 +512,52 @@ function startCloud() {
   addEventListener("offline", syncLbl);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
   setInterval(() => { if (dirty.size) { syncErr = ""; push(); } }, 30000);
-  $("#sync").onclick = $("#cloudCta").onclick = () => $("#dataBtn").click();
+  $("#sync").onclick = () => $("#dataBtn").click();
   syncLbl();
 }
+let signUp = false;
 function renderCloud() {
-  const box = $("#cloud");
-  if (!sb) return box.innerHTML = "";
+  const box = $("#cloud"), title = $("#dataTitle");
   if (user) {
     const n = dirty.size;
-    box.innerHTML = `<p class="muted" style="margin:0">Oblak: <b>${esc(user.email)}</b> · ${n ? `${n} ${plural(n, "promjena čeka", "promjene čekaju", "promjena čeka")}` : "sve spremljeno"}</p>
+    title.textContent = "Račun";
+    box.innerHTML = `<p class="muted" style="margin:0"><b>${esc(user.email)}</b>${n ? ` · ${n} ${plural(n, "promjena čeka", "promjene čekaju", "promjena čeka")} slanje` : ""}</p>
       <button id="outBtn" class="ghost" type="button">Odjava</button>`;
     return;
   }
+  title.textContent = signUp ? "Registracija" : "Prijava";
   if (box.querySelector("form")) return; // keep what is being typed
+  const pass = (id, label, ac) => `<input id="${id}" class="inp" type="password" autocomplete="${ac}" placeholder="${label}" aria-label="${label}">`;
   box.innerHTML = `<form id="authForm" class="edit" novalidate>
-      <p class="muted" style="margin:0">Prijavi se da se napredak sprema u oblak i vidi na svakom uređaju.</p>
-      <input id="auEmail" class="inp" type="email" autocomplete="email" placeholder="Email" required>
-      <input id="auPass" class="inp" type="password" autocomplete="current-password" placeholder="Lozinka (min. 6 znakova)" minlength="6" required>
+      <input id="auEmail" class="inp" type="email" autocomplete="email" placeholder="Email" aria-label="Email">
+      ${pass("auPass", signUp ? "Lozinka (min. 6 znakova)" : "Lozinka", signUp ? "new-password" : "current-password")}
+      ${signUp ? pass("auPass2", "Potvrdi lozinku", "new-password") : ""}
       <p id="auMsg" class="msg" role="status"></p>
-      <div class="data-btns"><button class="primary" type="submit" data-act="in">Prijava</button><button class="ghost" type="submit" data-act="up">Registracija</button></div>
-    </form>`;
+      <button class="primary" type="submit">${signUp ? "Registriraj se" : "Prijavi se"}</button>
+    </form>
+    <button id="swapAuth" class="link" type="button">${signUp ? "Već imaš račun? <b>Prijavi se.</b>" : "Nemaš račun? <b>Registriraj se.</b>"}</button>`;
 }
 $("#cloud").addEventListener("submit", async e => {
   e.preventDefault();
-  const act = e.submitter?.dataset.act, email = $("#auEmail").value.trim(), password = $("#auPass").value, m = $("#auMsg");
+  const email = $("#auEmail").value.trim(), password = $("#auPass").value, m = $("#auMsg");
   const say = (t, c = "err") => { m.textContent = t; m.className = "msg " + c; };
-  if (!email || password.length < 6) return say("Upiši email i lozinku od barem 6 znakova.");
+  if (!email || !password) return say("Upiši email i lozinku.");
+  if (signUp && password.length < 6) return say("Lozinka mora imati barem 6 znakova.");
+  if (signUp && password !== $("#auPass2").value) return say("Lozinke se ne podudaraju.");
   say("…", "");
-  const {data, error} = act === "up"
+  const {data, error} = signUp
     ? await sb.auth.signUp({email, password, options: {emailRedirectTo: location.origin + location.pathname}})
     : await sb.auth.signInWithPassword({email, password});
   if (error) return say(/invalid login/i.test(error.message) ? "Pogrešan email ili lozinka." : /confirm/i.test(error.message) ? "Prvo potvrdi email (link u pošti)." : error.message);
-  if (act === "up" && !data.session) return say("Poslan je email za potvrdu. Klikni link pa se prijavi.", "ok");
-  $("#cloud").innerHTML = ""; renderCloud();
+  if (signUp && !data.session) return say("Poslan je email za potvrdu. Klikni link pa se prijavi.", "ok");
+  closeSheet($("#dataSheet"));
 });
 $("#cloud").addEventListener("click", async e => {
+  if (e.target.closest("#swapAuth")) {
+    const email = $("#auEmail").value;
+    signUp = !signUp; $("#cloud").innerHTML = ""; renderCloud(); $("#auEmail").value = email;
+    return;
+  }
   if (!e.target.closest("#outBtn")) return;
   await sb.auth.signOut();
   dirty.clear(); saveDirty(); lsSet(SYNCED, null); // local copy stays; next sign-in merges it
@@ -868,51 +850,13 @@ $("#addForm").addEventListener("submit", async e => {
   } catch (err) { m.textContent = errText(err); m.className = "msg err"; }
 });
 
-/* ---------- backup ---------- */
-let pendingImport = null;
-const dataMsg = (t, cls = "") => { $("#dataMsg").textContent = t; $("#dataMsg").className = "msg " + cls; };
+/* ---------- account ---------- */
 $("#dataBtn").onclick = () => {
-  $("#modeHint").textContent = store?.mode === "db" ? "Spremljeno na claude.ai" : "Spremljeno u ovom browseru";
-  $("#expBtn").hidden = store?.mode === "db" && !dl;
-  $("#impBtn").disabled = !store;
-  $("#impConfirm").innerHTML = ""; pendingImport = null; dataMsg(""); renderCloud();
+  signUp = false; $("#cloud").innerHTML = ""; renderCloud();
   openSheet($("#dataSheet")); $("#dataClose").focus();
 };
 $("#dataClose").onclick = () => closeSheet($("#dataSheet"));
 $("#dataSheet").addEventListener("click", e => { if (e.target === e.currentTarget) closeSheet($("#dataSheet")); });
-$("#expBtn").onclick = async () => {
-  const map = Object.fromEntries(ex.map(({id, ...d}) => [id, {group: d.group, name: d.name, note: d.note || "", order: d.order ?? 0, log: byDate(d.log)}]));
-  const filename = `gym-tracker-${iso()}.json`, data = JSON.stringify(map, null, 2);
-  try {
-    if (store.mode === "db") await dl.save({filename, data});
-    else {
-      const a = document.createElement("a"), url = URL.createObjectURL(new Blob([data], {type: "application/json"}));
-      a.href = url; a.download = filename; document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-    dataMsg(`Izvezeno ${ex.length} ${plural(ex.length, "vježba", "vježbe", "vježbi")}.`, "ok");
-  } catch (e) { dataMsg(e?.code === "declined" ? "Izvoz otkazan." : "Izvoz nije uspio.", "err"); }
-};
-$("#impBtn").onclick = () => $("#impFile").click();
-$("#impFile").addEventListener("change", async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  let m, why;
-  try { [m, why] = validate(JSON.parse(await f.text())); } catch { why = "datoteka nije ispravan JSON"; }
-  if (!m) { $("#impConfirm").innerHTML = ""; return dataMsg(`Uvoz odbijen: ${why}.`, "err"); }
-  pendingImport = m; dataMsg("");
-  const n = Object.keys(m).length;
-  $("#impConfirm").innerHTML = `<div class="confirm"><span>Zamijeniti sve podatke s ${n} ${plural(n, "vježbom", "vježbe", "vježbi")} iz datoteke?</span><button class="danger" type="button" data-imp>Zamijeni</button><button class="plain" type="button" data-cancel>Odustani</button></div>`;
-  $("#impConfirm [data-imp]").focus();
-});
-$("#impConfirm").addEventListener("click", async e => {
-  if (e.target.closest("[data-cancel]")) { pendingImport = null; $("#impConfirm").innerHTML = ""; return; }
-  if (!e.target.closest("[data-imp]") || !pendingImport) return;
-  const m = pendingImport, n = Object.keys(m).length; pendingImport = null;
-  $("#impConfirm").innerHTML = ""; dataMsg("Uvozim…");
-  try { await store.replaceAll(m); dataMsg(`Uvezeno ${n} ${plural(n, "vježba", "vježbe", "vježbi")}.`, "ok"); }
-  catch (err) { dataMsg(errText(err) + " Dio podataka možda je već zamijenjen.", "err"); }
-});
-
 /* ---------- rest timer ---------- */
 let tEnd = 0, tInt = 0, actx = null, wl = null;
 const tBox = $("#timer"), tBtn = $("#tBtn"), tLbl = $("#tLbl");
@@ -966,7 +910,6 @@ async function init() {
   try { db = window.claude?.use ? await window.claude.use("db") : null; } catch { db = null; }
   if (!db) return startLocal();
   store = dbStore;
-  try { dl = await window.claude.use("downloads"); } catch { dl = null; }
   const timer = setTimeout(() => {
     if (ex.length) $("#sync").textContent = "Podaci možda nisu najnoviji";
     else { loadState = "timeout"; render(); }

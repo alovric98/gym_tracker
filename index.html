@@ -126,7 +126,7 @@ h2{margin:0;font-size:24px;font-weight:700;line-height:1.15;letter-spacing:-.02e
 }
 
 /* exercise detail */
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:-8px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tile{min-width:0;padding:12px 14px;background:var(--s1);border-radius:var(--ri)}
 .tile .eyebrow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile b{display:block;margin-top:2px;font:700 22px var(--fn);letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -202,7 +202,8 @@ textarea.inp{height:auto;min-height:76px;padding:12px 14px;line-height:1.4;resiz
 .grp{display:flex;flex-direction:column;gap:10px}
 .grp:has(> #cloud:empty){display:none}
 .data-btns{display:flex;gap:8px}
-.data-btns .ghost{flex:1}
+.data-btns .ghost,.data-btns .primary{flex:1;height:48px;font-size:15px}
+.edit .msg:empty{display:none}
 .panel.small .inp,.panel.small .ghost{background:var(--s2)}
 
 /* rest timer */
@@ -558,7 +559,7 @@ function renderCloud() {
       <input id="auEmail" class="inp" type="email" autocomplete="email" placeholder="Email" required>
       <input id="auPass" class="inp" type="password" autocomplete="current-password" placeholder="Lozinka (min. 6 znakova)" minlength="6" required>
       <p id="auMsg" class="msg" role="status"></p>
-      <div class="data-btns"><button class="ghost" type="submit" data-act="in">Prijava</button><button class="ghost" type="submit" data-act="up">Registracija</button></div>
+      <div class="data-btns"><button class="primary" type="submit" data-act="in">Prijava</button><button class="ghost" type="submit" data-act="up">Registracija</button></div>
     </form>`;
 }
 $("#cloud").addEventListener("submit", async e => {

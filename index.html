@@ -284,6 +284,7 @@ h3 small{font-size:13px;font-weight:600;color:var(--lime)}
         <input id="impFile" type="file" accept=".json,application/json" hidden>
       </div>
       <div id="impConfirm"></div>
+      <div id="cloud" class="edit"></div>
       <p id="dataMsg" class="msg" role="status"></p>
     </div>
   </div>
@@ -307,6 +308,7 @@ h3 small{font-size:13px;font-weight:600;color:var(--lime)}
   </button>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const GROUPS = ["Prsa","Triceps","Ramena","Forearms","Noge","Leđa","Biceps"];
 const STALE_DAYS = 30;
@@ -383,14 +385,16 @@ function localStore(map) {
     catch { $("#sync").textContent = "Browser ne sprema podatke, promjene će se izgubiti"; }
   };
   const emit = () => { ex = Object.entries(map).map(([id, d]) => ({id, ...structuredClone(d)})); loadState = "ok"; render(); if (openId) refreshDetail(); };
-  const done = () => { persist(); emit(); };
+  const done = ids => { persist(); touch(ids); emit(); };
+  const swap = m => { const old = Object.keys(map); for (const k in map) delete map[k]; Object.assign(map, structuredClone(m)); return [...old, ...Object.keys(m)]; };
   return {
-    mode: "local", emit,
+    mode: "local", emit, map,
     newId: () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    async set(id, d) { map[id] = structuredClone(d); done(); },
-    async update(id, p) { if (!map[id]) throw {code: "invalid_argument"}; Object.assign(map[id], structuredClone(p)); done(); },
-    async del(id) { delete map[id]; done(); },
-    async replaceAll(m) { for (const k in map) delete map[k]; Object.assign(map, structuredClone(m)); done(); },
+    async set(id, d) { map[id] = structuredClone(d); done([id]); },
+    async update(id, p) { if (!map[id]) throw {code: "invalid_argument"}; Object.assign(map[id], structuredClone(p)); done([id]); },
+    async del(id) { delete map[id]; done([id]); },
+    async replaceAll(m) { done(swap(m)); },
+    load(m) { swap(m); persist(); emit(); }, // from the cloud: not dirty
   };
 }
 async function startLocal() {
@@ -405,11 +409,122 @@ async function startLocal() {
     try {
       const r = await fetch("seed.json", {cache: "no-store"});
       const [m] = r.ok ? validate(await r.json()) : [];
-      if (m) { await store.replaceAll(m); return centerTab(); }
+      if (m) await store.replaceAll(m);
     } catch {}
   }
-  store.emit(); centerTab();
+  store.emit(); centerTab(); startCloud();
 }
+
+/* ---------- cloud sync (Supabase): this browser stays the working copy, changes are pushed when online ---------- */
+// Publishable key is public by design; row level security limits every account to its own rows.
+const SB_URL = "https://opmgxjdwhbyqamxzohgf.supabase.co", SB_KEY = "sb_publishable_dTYK2fNtvHFR0LYga9oJqw_QlqwHrqs";
+const DIRTY = KEY + ".dirty", SYNCED = KEY + ".syncedUser";
+const lsGet = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let sb = null, user = null, pushing = false, syncErr = "";
+const dirty = new Set(lsGet(DIRTY, []));
+const saveDirty = () => lsSet(DIRTY, [...dirty]);
+const setKey = e => `${e.d}|${e.w}|${e.r}`;
+function touch(ids) {
+  if (!user) return; // before the first sign-in, local edits are merged on sign-in instead
+  ids.forEach(id => dirty.add(id)); saveDirty(); push();
+}
+function syncLbl() {
+  const n = dirty.size;
+  $("#sync").textContent = !sb ? "" : !user ? "Nije u oblaku · prijava"
+    : syncErr ? "Oblak: " + syncErr
+    : n ? (navigator.onLine ? "Spremam…" : `${n} ${plural(n, "promjena čeka", "promjene čekaju", "promjena čeka")} vezu`) : "";
+  if (!$("#dataSheet").hidden) renderCloud();
+}
+async function push() {
+  if (!user || pushing || !dirty.size) return syncLbl();
+  pushing = true; syncLbl();
+  const map = store.map, ids = [...dirty], snap = Object.fromEntries(ids.map(id => [id, JSON.stringify(map[id] ?? null)]));
+  try {
+    const up = ids.filter(id => map[id]).map(id => ({user_id: user.id, id, data: map[id], updated_at: new Date().toISOString()}));
+    const gone = ids.filter(id => !map[id]);
+    if (up.length) { const {error} = await sb.from("exercises").upsert(up); if (error) throw error; }
+    if (gone.length) { const {error} = await sb.from("exercises").delete().in("id", gone); if (error) throw error; }
+    for (const id of ids) if (JSON.stringify(map[id] ?? null) === snap[id]) dirty.delete(id); // edited meanwhile: stays dirty
+    saveDirty(); syncErr = "";
+  } catch (e) { syncErr = navigator.onLine ? "spremanje nije uspjelo" : ""; console.warn("push", e); }
+  pushing = false;
+  if (dirty.size && !syncErr && navigator.onLine) return push();
+  syncLbl();
+}
+async function pull() {
+  if (!user) return;
+  const {data, error} = await sb.from("exercises").select("id,data");
+  if (error) { syncErr = navigator.onLine ? "čitanje nije uspjelo" : ""; console.warn("pull", error); return syncLbl(); }
+  const [cloud] = validate(Object.fromEntries(data.map(r => [r.id, r.data])));
+  if (!cloud) { syncErr = "podaci u oblaku su neispravni"; return syncLbl(); }
+  const map = store.map;
+  if (lsGet(SYNCED) !== user.id) {
+    // First sync on this device: union every exercise's sets so nothing entered here or elsewhere is dropped.
+    for (const [id, d] of Object.entries(map)) {
+      const c = cloud[id];
+      if (c) { const seen = new Set(c.log.map(setKey)); c.log.push(...d.log.filter(e => !seen.has(setKey(e)))); }
+      else cloud[id] = structuredClone(d);
+      dirty.add(id);
+    }
+    lsSet(SYNCED, user.id);
+  } else for (const id of dirty) id in map ? cloud[id] = structuredClone(map[id]) : delete cloud[id];
+  saveDirty(); syncErr = ""; store.load(cloud); push();
+}
+function startCloud() {
+  if (!SB_KEY || !window.supabase) return;
+  sb = window.supabase.createClient(SB_URL, SB_KEY);
+  sb.auth.onAuthStateChange((ev, s) => {
+    const u = s?.user || null;
+    if (u?.id === user?.id) return;
+    user = u; syncErr = "";
+    if (user) setTimeout(pull); // never await Supabase calls inside this callback
+    syncLbl();
+  });
+  addEventListener("online", () => { syncErr = ""; push(); });
+  addEventListener("offline", syncLbl);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
+  setInterval(() => { if (dirty.size) { syncErr = ""; push(); } }, 30000);
+  $("#sync").onclick = () => $("#dataBtn").click();
+  syncLbl();
+}
+function renderCloud() {
+  const box = $("#cloud");
+  if (!sb) return box.innerHTML = "";
+  if (user) {
+    const n = dirty.size;
+    box.innerHTML = `<p class="muted" style="margin:0">Oblak: <b>${esc(user.email)}</b> · ${n ? `${n} ${plural(n, "promjena čeka", "promjene čekaju", "promjena čeka")}` : "sve spremljeno"}</p>
+      <button id="outBtn" class="ghost" type="button">Odjava</button>`;
+    return;
+  }
+  if (box.querySelector("form")) return; // keep what is being typed
+  box.innerHTML = `<form id="authForm" class="edit" novalidate>
+      <p class="muted" style="margin:0">Prijavi se da se napredak sprema u oblak i vidi na svakom uređaju.</p>
+      <input id="auEmail" class="inp" type="email" autocomplete="email" placeholder="Email" required>
+      <input id="auPass" class="inp" type="password" autocomplete="current-password" placeholder="Lozinka (min. 6 znakova)" minlength="6" required>
+      <p id="auMsg" class="msg" role="status"></p>
+      <div class="data-btns"><button class="ghost" type="submit" data-act="in">Prijava</button><button class="ghost" type="submit" data-act="up">Registracija</button></div>
+    </form>`;
+}
+$("#cloud").addEventListener("submit", async e => {
+  e.preventDefault();
+  const act = e.submitter?.dataset.act, email = $("#auEmail").value.trim(), password = $("#auPass").value, m = $("#auMsg");
+  const say = (t, c = "err") => { m.textContent = t; m.className = "msg " + c; };
+  if (!email || password.length < 6) return say("Upiši email i lozinku od barem 6 znakova.");
+  say("…", "");
+  const {data, error} = act === "up"
+    ? await sb.auth.signUp({email, password, options: {emailRedirectTo: location.origin + location.pathname}})
+    : await sb.auth.signInWithPassword({email, password});
+  if (error) return say(/invalid login/i.test(error.message) ? "Pogrešan email ili lozinka." : /confirm/i.test(error.message) ? "Prvo potvrdi email (link u pošti)." : error.message);
+  if (act === "up" && !data.session) return say("Poslan je email za potvrdu. Klikni link pa se prijavi.", "ok");
+  $("#cloud").innerHTML = ""; renderCloud();
+});
+$("#cloud").addEventListener("click", async e => {
+  if (!e.target.closest("#outBtn")) return;
+  await sb.auth.signOut();
+  dirty.clear(); saveDirty(); lsSet(SYNCED, null); // local copy stays; next sign-in merges it
+  user = null; $("#cloud").innerHTML = ""; renderCloud(); syncLbl();
+});
 
 // Import shape: {id: {group, name, note?, order?, log: [{w, r, d}]}}. Returns [cleanMap] or [null, reason].
 const isDay = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d));
@@ -708,7 +823,7 @@ $("#dataBtn").onclick = () => {
   $("#modeHint").textContent = store?.mode === "db" ? "Spremljeno na claude.ai" : "Spremljeno u ovom browseru";
   $("#expBtn").hidden = store?.mode === "db" && !dl;
   $("#impBtn").disabled = !store;
-  $("#impConfirm").innerHTML = ""; pendingImport = null; dataMsg("");
+  $("#impConfirm").innerHTML = ""; pendingImport = null; dataMsg(""); renderCloud();
   openSheet($("#dataSheet")); $("#dataClose").focus();
 };
 $("#dataClose").onclick = () => closeSheet($("#dataSheet"));
